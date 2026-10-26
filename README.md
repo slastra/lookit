@@ -83,4 +83,4 @@ The production server listens on port 3000. Ensure the `data/` directory is writ
 
 ## License
 
-MIT © 2026 Shaun Berkley. See [LICENSE](LICENSE).
+MIT © 2026 Shaun Lastra. See [LICENSE](LICENSE).
