@@ -10,9 +10,13 @@ const emit = defineEmits<{
 
 const file = ref<File | null>(null);
 
-watch(file, (f) => {
-  if (!f) return;
+const replaceInput = ref<HTMLInputElement | null>(null);
 
+watch(file, (f) => {
+  if (f) readSvg(f);
+});
+
+function readSvg(f: File) {
   const reader = new FileReader();
   reader.onload = (e) => {
     const text = e.target?.result;
@@ -21,7 +25,15 @@ watch(file, (f) => {
     }
   };
   reader.readAsText(f);
-});
+}
+
+function onReplace(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const picked = input.files?.[0];
+  if (picked) readSvg(picked);
+  // Lets the same file be picked again after it has been edited on disk.
+  input.value = '';
+}
 
 function clear() {
   file.value = null;
@@ -40,18 +52,39 @@ function clear() {
       v-if="modelValue"
       :class="label ? 'mt-1' : ''"
     >
-      <div class="relative rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700">
+      <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700">
         <div
           v-dompurify-html="modelValue"
-          class="mx-auto h-16 w-16 [&>svg]:h-full [&>svg]:w-full"
+          class="h-16 w-full [&>svg]:h-full [&>svg]:w-full"
         />
+      </div>
+      <div class="mt-2 flex gap-2">
         <UButton
-          icon="i-lucide-x"
+          icon="i-lucide-upload"
+          label="Replace"
+          :aria-label="`Replace ${label ?? 'SVG'}`"
           size="xs"
           color="neutral"
-          variant="ghost"
-          class="absolute top-1 right-1"
+          variant="outline"
+          class="flex-1 justify-center"
+          @click="replaceInput?.click()"
+        />
+        <UButton
+          icon="i-lucide-trash-2"
+          label="Remove"
+          :aria-label="`Remove ${label ?? 'SVG'}`"
+          size="xs"
+          color="neutral"
+          variant="outline"
+          class="flex-1 justify-center"
           @click="clear"
+        />
+        <input
+          ref="replaceInput"
+          type="file"
+          accept=".svg,image/svg+xml"
+          class="hidden"
+          @change="onReplace"
         />
       </div>
     </div>
