@@ -423,6 +423,7 @@ useHead({
                   <UFormField label="Tagline Scale">
                     <USlider
                       v-model="taglineScale"
+                      :disabled="config.lockTaglineWidth"
                       :min="0.5"
                       :max="3"
                       :step="0.1"
@@ -541,6 +542,8 @@ useHead({
         :logomark-svg="currentLogomark?.svg"
         :wordmark-svg="config.wordmark"
         :tagline-svg="config.tagline"
+        :wordmark-line2="config.wordmarkLine2"
+        :lock-tagline-width="config.lockTaglineWidth"
         :primary-color="primaryColor"
         :accent-color="accentColor"
         :wordmark-font="wordmarkFont"

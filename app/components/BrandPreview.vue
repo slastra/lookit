@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import type { WordmarkLine2 } from '~/types';
+import type { TextMetrics } from '~/composables/useTextMetrics';
+
 const props = defineProps<{
   logomarkSvg?: string;
   wordmarkSvg?: string;
   taglineSvg?: string;
+  wordmarkLine2?: WordmarkLine2;
+  lockTaglineWidth?: boolean;
   primaryColor: string;
   accentColor: string;
   wordmarkFont: string;
@@ -30,6 +35,7 @@ const props = defineProps<{
  * rooted at 1rem, so each is exactly PHI from its neighbours and the pieces
  * hold their proportions at any slider setting.
  *
+ *   rung(-2)  0.382rem   wordmark line gap
  *   rung(-1)  0.618rem   tagline gap
  *   rung(0)   1.000rem   logo gap, horizontal
  *   rung(1)   1.618rem   tagline · logo gap, stacked
@@ -65,6 +71,7 @@ const GAP_REM = {
   'mark-only': rung(0),
 } as const;
 
+const LINE_GAP_REM = rung(-2);
 const TAGLINE_GAP_REM = rung(-1);
 
 /**
@@ -127,24 +134,95 @@ const taglineMargin = computed(() =>
   rem(TAGLINE_GAP_REM * (props.taglineGap ?? 1) * unit.value),
 );
 
+const wordmarkHeight = computed(() => WORDMARK_REM * props.wordmarkScale * unit.value);
+const line2 = computed(() => props.wordmarkLine2);
+const hasLine2 = computed(() => !!line2.value?.svg || !!line2.value?.text.trim());
+
+/**
+ * Locking a line to line 1 matches what the eye sees, not the boxes. Text boxes
+ * carry a sliver of space either side of the letters, plus one letter spacing
+ * after the last of them, and both grow with the type. So widths run from the
+ * first letter's edge to the last one's, and `trim` pulls each box in to match,
+ * which leaves both edges flush at any size or spacing.
+ */
+const anyLocked = computed(() => (hasLine2.value && !!line2.value?.lockWidth) || !!props.lockTaglineWidth);
+
+const wordmarkMetrics = computed(() =>
+  anyLocked.value && !props.wordmarkSvg && props.brandName
+    ? measureText(props.brandName, props.wordmarkFont, props.wordmarkFontWeight ?? 700, props.wordmarkLetterSpacing ?? 0)
+    : null,
+);
+
+/** Visible width of line 1 in rem, or null when there's nothing to lock to. */
+const lockWidth = computed(() => {
+  if (!anyLocked.value) return null;
+  if (props.wordmarkSvg) return wordmarkHeight.value * svgAspectRatio(props.wordmarkSvg);
+  const metrics = wordmarkMetrics.value;
+  return metrics && wordmarkHeight.value * CAP_RATIO * (metrics.right - metrics.left);
+});
+
+const em = (value: number) => `${Math.round(value * 1e4) / 1e4}em`;
+
+function trim(metrics: TextMetrics | null) {
+  return metrics
+    ? { marginLeft: em(-metrics.left), marginRight: em(metrics.right - metrics.advance) }
+    : {};
+}
+
+/** Font size and trim that make a line of text span line 1, or null to leave it alone. */
+function fitText(locked: boolean | undefined, text: string | undefined, font: string, weight: number, letterSpacing: number) {
+  if (!locked || !lockWidth.value || !text) return null;
+  const metrics = measureText(text, font, weight, letterSpacing);
+  return metrics && { fontSize: rem(lockWidth.value / (metrics.right - metrics.left)), ...trim(metrics) };
+}
+
+function fitSvg(locked: boolean | undefined, svg: string | undefined) {
+  return locked && lockWidth.value && svg ? { height: rem(lockWidth.value / svgAspectRatio(svg)) } : null;
+}
+
+const line2Margin = computed(() => rem(LINE_GAP_REM * (line2.value?.gap ?? 1) * unit.value));
+
+const line2SvgStyle = computed(() => ({
+  height: rem(wordmarkHeight.value * (line2.value?.scale ?? 1)),
+  marginTop: line2Margin.value,
+  ...fitSvg(line2.value?.lockWidth, line2.value?.svg),
+}));
+
+const line2TextStyle = computed(() => {
+  const letterSpacing = line2.value?.letterSpacing ?? 0;
+  const weight = props.wordmarkFontWeight ?? 700;
+  return {
+    fontSize: rem(wordmarkHeight.value * CAP_RATIO * (line2.value?.scale ?? 1)),
+    lineHeight: 1,
+    marginTop: line2Margin.value,
+    fontFamily: props.wordmarkFont,
+    fontWeight: weight,
+    color: props.primaryColor,
+    letterSpacing: `${letterSpacing}em`,
+    ...fitText(line2.value?.lockWidth, line2.value?.text, props.wordmarkFont, weight, letterSpacing),
+  };
+});
+
 const wordmarkSvgStyle = computed(() => ({
-  height: rem(WORDMARK_REM * props.wordmarkScale * unit.value),
+  height: rem(wordmarkHeight.value),
   letterSpacing: `${props.wordmarkLetterSpacing ?? 0}em`,
 }));
 
 const wordmarkTextStyle = computed(() => ({
-  fontSize: rem(WORDMARK_REM * CAP_RATIO * props.wordmarkScale * unit.value),
+  fontSize: rem(wordmarkHeight.value * CAP_RATIO),
   lineHeight: 1,
   fontFamily: props.wordmarkFont,
   fontWeight: props.wordmarkFontWeight ?? 700,
   color: props.primaryColor,
   letterSpacing: `${props.wordmarkLetterSpacing ?? 0}em`,
+  ...trim(wordmarkMetrics.value),
 }));
 
 const taglineSvgStyle = computed(() => ({
   height: rem(TAGLINE_REM * props.taglineScale * unit.value),
   marginTop: taglineMargin.value,
   letterSpacing: `${props.taglineLetterSpacing ?? 0}em`,
+  ...fitSvg(props.lockTaglineWidth, props.taglineSvg),
 }));
 
 const taglineTextStyle = computed(() => ({
@@ -155,6 +233,7 @@ const taglineTextStyle = computed(() => ({
   fontWeight: props.taglineFontWeight ?? 400,
   color: props.primaryColor,
   letterSpacing: `${props.taglineLetterSpacing ?? 0}em`,
+  ...fitText(props.lockTaglineWidth, props.taglineText, props.taglineFont, props.taglineFontWeight ?? 400, props.taglineLetterSpacing ?? 0),
 }));
 
 const recoloredLogomark = computed(() => {
@@ -167,12 +246,16 @@ const recoloredWordmark = computed(() => {
   return recolorSvg(props.wordmarkSvg, props.primaryColor, props.accentColor);
 });
 
+const recoloredLine2 = computed(() =>
+  line2.value?.svg ? recolorSvg(line2.value.svg, props.primaryColor, props.accentColor) : '',
+);
+
 const recoloredTagline = computed(() => {
   if (!props.taglineSvg) return '';
   return recolorSvg(props.taglineSvg, props.primaryColor, props.accentColor);
 });
 
-const hasWordmarkContent = computed(() => !!props.wordmarkSvg || !!props.brandName);
+const hasWordmarkContent = computed(() => !!props.wordmarkSvg || !!props.brandName || hasLine2.value);
 const hasTaglineContent = computed(() => !!props.taglineSvg || !!props.taglineText);
 </script>
 
@@ -211,6 +294,20 @@ const hasTaglineContent = computed(() => !!props.taglineSvg || !!props.taglineTe
         :style="wordmarkTextStyle"
       >
         {{ brandName }}
+      </span>
+
+      <!-- Wordmark line 2 -->
+      <div
+        v-if="line2?.svg"
+        v-dompurify-html="recoloredLine2"
+        class="[&>svg]:h-full [&>svg]:w-auto"
+        :style="line2SvgStyle"
+      />
+      <span
+        v-else-if="hasLine2"
+        :style="line2TextStyle"
+      >
+        {{ line2?.text }}
       </span>
 
       <!-- Tagline SVG or text fallback -->

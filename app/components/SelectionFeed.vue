@@ -50,6 +50,8 @@ function formatDate(epoch: number): string {
             :logomark-svg="config.logomarks[sel.lockup.logomarkIndex]!.svg"
             :wordmark-svg="config.wordmark"
             :tagline-svg="config.tagline"
+            :wordmark-line2="config.wordmarkLine2"
+            :lock-tagline-width="config.lockTaglineWidth"
             :primary-color="sel.lockup.primaryColor"
             :accent-color="sel.lockup.accentColor"
             :wordmark-font="sel.lockup.wordmarkFont"

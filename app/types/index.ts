@@ -1,7 +1,23 @@
+/** Second line of the wordmark. Shares the wordmark's font, weight and color. */
+export interface WordmarkLine2 {
+  /** Artwork wins over text, as it does for line 1. */
+  svg?: string;
+  text: string;
+  /** Relative to line 1. Ignored while the width is locked. */
+  scale: number;
+  gap: number;
+  letterSpacing: number;
+  /** Size the line so it spans exactly the width of line 1. */
+  lockWidth: boolean;
+}
+
 export interface PreviewConfig {
   logomarks: { label: string; svg: string }[];
   wordmark?: string;
   tagline?: string;
+  wordmarkLine2?: WordmarkLine2;
+  /** Size the tagline so it spans exactly the width of wordmark line 1. */
+  lockTaglineWidth?: boolean;
   fonts: string[];
   accentColor: string;
   primaryColor: string;
@@ -59,6 +75,8 @@ export interface EditorState {
   logomarks: { label: string; svg: string | null }[];
   wordmark: string | null;
   taglineSvg: string | null;
+  wordmarkLine2: WordmarkLine2;
+  lockTaglineWidth: boolean;
   brandName: string;
   taglineText: string;
   selectedFonts: string[];

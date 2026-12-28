@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import type { PreviewConfig } from '~/types';
+import type { PreviewConfig, WordmarkLine2 } from '~/types';
 import { clampWeight, curatedFonts } from '~/utils/fonts';
 import { isRecord, MAX_PREVIEW_BYTES, readJsonObject } from '~~/server/utils/validation';
 
@@ -10,7 +10,10 @@ const NUMBER_FIELDS = [
   'logoScale', 'wordmarkScale', 'taglineScale', 'logoGap', 'taglineGap',
   'logoOffsetX', 'logoOffsetY', 'wordmarkLetterSpacing', 'taglineLetterSpacing',
   'defaultWordmarkWeight', 'defaultTaglineWeight',
+  'wordmarkLine2.scale', 'wordmarkLine2.gap', 'wordmarkLine2.letterSpacing',
 ];
+
+const BOOLEAN_FIELDS = ['lockTaglineWidth', 'wordmarkLine2.lockWidth'];
 
 function invalid(message: string): never {
   throw createError({ statusCode: 400, statusMessage: message });
@@ -28,6 +31,29 @@ function svg(value: unknown, field: string): string {
 function number(value: unknown, field: string, fallback: number): number {
   if (value == null) return fallback;
   return typeof value === 'number' && Number.isFinite(value) ? value : invalid(`${field} must be a number`);
+}
+
+function boolean(value: unknown, field: string): boolean {
+  if (value == null) return false;
+  return typeof value === 'boolean' ? value : invalid(`${field} must be true or false`);
+}
+
+function line2(value: unknown): WordmarkLine2 | undefined {
+  if (value == null || value === '') return undefined;
+  const line = typeof value === 'string' ? { text: value } : value;
+  if (!isRecord(line)) invalid('wordmarkLine2 must be text or an object');
+
+  const artwork = line.svg ? svg(line.svg, 'wordmarkLine2.svg') : undefined;
+  const text = optionalText(line.text, 'wordmarkLine2.text') ?? '';
+  if (!artwork && !text.trim()) invalid('wordmarkLine2 needs text or svg');
+  return {
+    svg: artwork,
+    text,
+    scale: number(line.scale, 'wordmarkLine2.scale', 1),
+    gap: number(line.gap, 'wordmarkLine2.gap', 1),
+    letterSpacing: number(line.letterSpacing, 'wordmarkLine2.letterSpacing', 0),
+    lockWidth: boolean(line.lockWidth, 'wordmarkLine2.lockWidth'),
+  };
 }
 
 function color(value: unknown, field: string, fallback: string): string {
@@ -69,6 +95,8 @@ export function toPreviewConfig(body: Record<string, unknown>): PreviewConfig {
     logomarks: logomarks.map(logomark),
     wordmark: body.wordmark ? svg(body.wordmark, 'wordmark') : undefined,
     tagline: body.tagline ? svg(body.tagline, 'tagline') : undefined,
+    wordmarkLine2: line2(body.wordmarkLine2),
+    lockTaglineWidth: boolean(body.lockTaglineWidth, 'lockTaglineWidth'),
     fonts: fontNames.length ? fontNames : [firstFont],
     primaryColor: color(body.primaryColor, 'primaryColor', '#18181b'),
     accentColor: color(body.accentColor, 'accentColor', '#3b82f6'),
@@ -107,15 +135,23 @@ async function readUploadForm(event: H3Event): Promise<Record<string, unknown>> 
   const logomarks: { label?: string; svg: string }[] = [];
   const fonts: string[] = [];
   const body: Record<string, unknown> = { logomarks, fonts };
+  const secondLine: Record<string, unknown> = {};
+  const assign = (name: string, value: unknown) => {
+    if (name === 'wordmarkLine2') secondLine.text = value;
+    else if (name.startsWith('wordmarkLine2.')) secondLine[name.slice('wordmarkLine2.'.length)] = value;
+    else body[name] = value;
+  };
 
   for (const { name, filename, data } of parts) {
     if (!name) continue;
     const value = data.toString('utf8');
     if (name === 'logomark') logomarks.push({ label: filename?.replace(/\.svg$/i, ''), svg: value });
     else if (name === 'fonts') fonts.push(...value.split(',').filter(part => part.trim()));
-    else if (NUMBER_FIELDS.includes(name)) body[name] = value.trim() ? Number(value) : undefined;
-    else if (name !== 'logomarks') body[name] = value;
+    else if (NUMBER_FIELDS.includes(name)) assign(name, value.trim() ? Number(value) : undefined);
+    else if (BOOLEAN_FIELDS.includes(name)) assign(name, { true: true, false: false }[value.trim()] ?? value);
+    else if (name !== 'logomarks') assign(name, value);
   }
+  if (Object.keys(secondLine).length) body.wordmarkLine2 = secondLine;
   return body;
 }
 

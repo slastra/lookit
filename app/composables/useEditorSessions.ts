@@ -14,6 +14,8 @@ export function emptyEditorState(): EditorState {
     logomarks: [{ label: 'Option A', svg: null }],
     wordmark: null,
     taglineSvg: null,
+    wordmarkLine2: emptyWordmarkLine2(),
+    lockTaglineWidth: false,
     brandName: '',
     taglineText: '',
     selectedFonts: ['Inter'],
@@ -42,6 +44,8 @@ function hasContent(state: EditorState): boolean {
   return state.logomarks.some(mark => !!mark.svg)
     || !!state.wordmark
     || !!state.taglineSvg
+    || !!state.wordmarkLine2?.svg
+    || !!state.wordmarkLine2?.text.trim()
     || !!state.brandName.trim()
     || !!state.taglineText.trim();
 }

@@ -9,6 +9,8 @@ export function previewToEditorState(config: PreviewConfig): EditorState {
     logomarks: config.logomarks.length ? config.logomarks : [{ label: 'Option A', svg: null }],
     wordmark: config.wordmark ?? null,
     taglineSvg: config.tagline ?? null,
+    wordmarkLine2: config.wordmarkLine2 ?? emptyWordmarkLine2(),
+    lockTaglineWidth: config.lockTaglineWidth ?? false,
     brandName: config.brandName ?? '',
     taglineText: config.taglineText ?? '',
     selectedFonts: fonts.length ? fonts : [firstFont],

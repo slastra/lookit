@@ -12,6 +12,8 @@ const logomarks = ref<{ label: string; svg: string | null }[]>([
 ]);
 const wordmark = ref<string | null>(null);
 const taglineSvg = ref<string | null>(null);
+const wordmarkLine2 = ref(emptyWordmarkLine2());
+const lockTaglineWidth = ref(false);
 const brandName = ref('');
 const taglineText = ref('');
 const selectedFonts = ref<string[]>(['Inter']);
@@ -127,6 +129,8 @@ const editorState = computed<EditorState>(() => ({
   logomarks: logomarks.value,
   wordmark: wordmark.value,
   taglineSvg: taglineSvg.value,
+  wordmarkLine2: wordmarkLine2.value,
+  lockTaglineWidth: lockTaglineWidth.value,
   brandName: brandName.value,
   taglineText: taglineText.value,
   selectedFonts: selectedFonts.value,
@@ -153,6 +157,9 @@ function restore(state: EditorState) {
   logomarks.value = state.logomarks;
   wordmark.value = state.wordmark;
   taglineSvg.value = state.taglineSvg;
+  // Sessions saved before line 2 existed don't have these.
+  wordmarkLine2.value = state.wordmarkLine2 ?? emptyWordmarkLine2();
+  lockTaglineWidth.value = state.lockTaglineWidth ?? false;
   brandName.value = state.brandName;
   taglineText.value = state.taglineText;
   selectedFonts.value = state.selectedFonts;
@@ -264,11 +271,15 @@ const sessionMenu = computed(() => [
   })),
 ]);
 
+const hasLine2 = computed(() => !!wordmarkLine2.value.svg || !!wordmarkLine2.value.text.trim());
+
 const config = computed<PreviewConfig>(() => ({
   logomarks: logomarks.value
     .filter((l): l is { label: string; svg: string } => l.svg !== null),
   wordmark: wordmark.value || undefined,
   tagline: taglineSvg.value || undefined,
+  wordmarkLine2: hasLine2.value ? wordmarkLine2.value : undefined,
+  lockTaglineWidth: lockTaglineWidth.value,
   fonts: selectedFonts.value,
   primaryColor: primaryColor.value,
   accentColor: accentColor.value,
@@ -423,6 +434,11 @@ const config = computed<PreviewConfig>(() => ({
               label="Wordmark SVG"
             />
             <SvgUploadSlot
+              :model-value="wordmarkLine2.svg ?? null"
+              label="Wordmark Line 2 SVG"
+              @update:model-value="wordmarkLine2.svg = $event ?? undefined"
+            />
+            <SvgUploadSlot
               v-model="taglineSvg"
               label="Tagline SVG"
             />
@@ -450,6 +466,12 @@ const config = computed<PreviewConfig>(() => ({
               <UInput
                 v-model="brandName"
                 placeholder="Brand Name"
+              />
+            </UFormField>
+            <UFormField label="Brand Name Line 2">
+              <UInput
+                v-model="wordmarkLine2.text"
+                placeholder="Optional second line"
               />
             </UFormField>
             <UFormField label="Tagline">
@@ -514,6 +536,18 @@ const config = computed<PreviewConfig>(() => ({
                 :step="0.01"
               />
             </UFormField>
+            <UFormField
+              v-if="hasLine2"
+              label="Wordmark Line 2 Letter Spacing"
+            >
+              <USlider
+                v-model="wordmarkLine2.letterSpacing"
+                color="neutral"
+                :min="-0.05"
+                :max="0.3"
+                :step="0.01"
+              />
+            </UFormField>
             <div class="flex gap-2">
               <UFormField label="Default Tagline Font" class="flex-1">
                 <USelect
@@ -544,7 +578,7 @@ const config = computed<PreviewConfig>(() => ({
               color="neutral"
               size="sm"
               block
-              @click="wordmarkFont = 'Inter'; wordmarkFontWeight = 700; taglineFont = 'Inter'; taglineFontWeight = 400; wordmarkLetterSpacing = 0; taglineLetterSpacing = 0"
+              @click="wordmarkFont = 'Inter'; wordmarkFontWeight = 700; taglineFont = 'Inter'; taglineFontWeight = 400; wordmarkLetterSpacing = 0; wordmarkLine2.letterSpacing = 0; taglineLetterSpacing = 0"
             />
           </div>
         </template>
@@ -657,10 +691,40 @@ const config = computed<PreviewConfig>(() => ({
                 :step="0.1"
               />
             </UFormField>
+            <template v-if="hasLine2">
+              <USwitch
+                v-model="wordmarkLine2.lockWidth"
+                label="Match line 2 to line 1 width"
+              />
+              <UFormField label="Wordmark Line 2 Scale">
+                <USlider
+                  v-model="wordmarkLine2.scale"
+                  color="neutral"
+                  :disabled="wordmarkLine2.lockWidth"
+                  :min="0.25"
+                  :max="3"
+                  :step="0.05"
+                />
+              </UFormField>
+              <UFormField label="Wordmark Line 2 Gap">
+                <USlider
+                  v-model="wordmarkLine2.gap"
+                  color="neutral"
+                  :min="0"
+                  :max="4"
+                  :step="0.25"
+                />
+              </UFormField>
+            </template>
+            <USwitch
+              v-model="lockTaglineWidth"
+              label="Match tagline to line 1 width"
+            />
             <UFormField label="Tagline Scale">
               <USlider
                 v-model="taglineScale"
                 color="neutral"
+                :disabled="lockTaglineWidth"
                 :min="0.5"
                 :max="3"
                 :step="0.1"
@@ -709,7 +773,7 @@ const config = computed<PreviewConfig>(() => ({
               color="neutral"
               size="sm"
               block
-              @click="logoScale = 1; wordmarkScale = 1; taglineScale = 1; logoGap = 1; taglineGap = 1; logoOffsetX = 0; logoOffsetY = 0"
+              @click="logoScale = 1; wordmarkScale = 1; taglineScale = 1; logoGap = 1; taglineGap = 1; logoOffsetX = 0; logoOffsetY = 0; wordmarkLine2.scale = 1; wordmarkLine2.gap = 1; wordmarkLine2.lockWidth = false; lockTaglineWidth = false"
             />
           </div>
         </template>
@@ -740,6 +804,8 @@ const config = computed<PreviewConfig>(() => ({
             :logomark-svg="previewLogomark"
             :wordmark-svg="wordmark || undefined"
             :tagline-svg="taglineSvg || undefined"
+            :wordmark-line2="wordmarkLine2"
+            :lock-tagline-width="lockTaglineWidth"
             :primary-color="primaryColor"
             :accent-color="accentColor"
             :wordmark-font="wordmarkFont"
@@ -791,10 +857,14 @@ const config = computed<PreviewConfig>(() => ({
                   :logomark-svg="mark.svg"
                   :wordmark-svg="wordmark || undefined"
                   :tagline-svg="taglineSvg || undefined"
+                  :wordmark-line2="wordmarkLine2"
+                  :lock-tagline-width="lockTaglineWidth"
                   :primary-color="primaryColor"
                   :accent-color="accentColor"
                   :wordmark-font="wordmarkFont"
+                  :wordmark-font-weight="wordmarkFontWeight"
                   :tagline-font="taglineFont"
+                  :tagline-font-weight="taglineFontWeight"
                   :layout="layout"
                   :logo-scale="logoScale"
                   :wordmark-scale="wordmarkScale"

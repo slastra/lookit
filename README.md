@@ -10,6 +10,7 @@ Upload logo SVGs, configure typography and colors, fine-tune proportions, then s
 
 - **Multi-variant logomarks**: upload and name multiple SVG options (A, B, C, etc.)
 - **Wordmark and tagline**: optional SVG slots with independent scaling
+- **Two-line wordmarks**: line 2 and the tagline can each lock to line 1's width, edge to edge at any letter spacing
 - **37 curated Google Fonts**: organized by category with per-font weight maps
 - **Live SVG recoloring**: primary and accent color replacement in uploaded SVGs
 - **Layout modes**: horizontal, stacked, or mark-only compositions
@@ -54,7 +55,9 @@ curl https://lookit.revolve.trading/api/previews \
 # {"id":"V1StGXR8_Z5j","url":"https://lookit.revolve.trading/p/V1StGXR8_Z5j"}
 ```
 
-The same endpoint takes JSON, with `logomarks` as a list of `{ "label", "svg" }`. Only a logomark, a `wordmark` SVG, or a `brandName` is required. Everything else falls back to the editor's defaults, and every field is listed under `PreviewConfig` in `app/types/index.ts`. In uploaded SVGs, `#000000` becomes the primary color and `#0000FF` the accent. Uploads are capped at 10 MB.
+The same endpoint takes JSON, with `logomarks` as a list of `{ "label", "svg" }`. Only a logomark, a `wordmark` SVG, or a `brandName` is required. Everything else falls back to the editor's defaults, and every field is listed under `PreviewConfig` in `app/types/index.ts`. For a second wordmark line, send `wordmarkLine2="Studio"` and `wordmarkLine2.lockWidth=true` in a form, or a `wordmarkLine2` object in JSON. `lockTaglineWidth=true` does the same for the tagline.
+
+In uploaded SVGs, `#000000` becomes the primary color and `#0000FF` the accent. Uploads are capped at 10 MB.
 
 Read back what clients picked with `GET /api/previews/:id/selections`. There are no API keys: anyone can create a preview, and anyone with its link can read it.
 

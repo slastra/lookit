@@ -1,3 +1,5 @@
+import type { WordmarkLine2 } from '~/types';
+
 /** Golden ratio — the modular scale every lockup dimension sits on. */
 export const PHI = (1 + Math.sqrt(5)) / 2;
 
@@ -8,3 +10,7 @@ export const PHI = (1 + Math.sqrt(5)) / 2;
  * its real size rather than transform-scaled.
  */
 export const THUMBNAIL_SIZE = 1 / PHI ** 2;
+
+export function emptyWordmarkLine2(): WordmarkLine2 {
+  return { text: '', scale: 1, gap: 1, letterSpacing: 0, lockWidth: false };
+}
