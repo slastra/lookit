@@ -15,6 +15,7 @@ Upload logo SVGs, configure typography and colors, fine-tune proportions, then s
 - **Layout modes**: horizontal, stacked, or mark-only compositions
 - **Proportions editor**: scale, gap, offset, and letter-spacing controls with real-time preview
 - **Shareable preview links**: unique 12-character URLs for client review
+- **Edit from a preview**: the footer's Edit link opens a copy in the editor, and the original link stays as it was
 - **Client selections**: visitors pick a lockup, leave a name and optional message
 - **Selection feed**: designers see all client picks with mini previews
 - **Zero external services**: self-contained SQLite database, no third-party auth

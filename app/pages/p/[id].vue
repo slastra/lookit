@@ -594,6 +594,13 @@ useHead({
       >
         Lookit
       </NuxtLink>
+      <span class="mx-1">&middot;</span>
+      <NuxtLink
+        :to="{ path: '/', query: { from: id } }"
+        class="underline hover:text-zinc-600"
+      >
+        Edit
+      </NuxtLink>
     </div>
 
     <!-- Name Modal -->

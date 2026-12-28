@@ -2,6 +2,10 @@
 import type { EditorState, PreviewConfig } from '~/types';
 import { curatedFonts, getFontWeights, clampWeight } from '~/utils/fonts';
 
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+
 const logomarks = ref<{ label: string; svg: string | null }[]>([
   { label: 'Option A', svg: null },
 ]);
@@ -174,11 +178,35 @@ function restore(state: EditorState) {
 // Held off until mounted so the first render doesn't wait on storage, and so a
 // restore doesn't immediately look like an edit worth saving.
 const restored = ref(false);
-onMounted(() => {
+onMounted(async () => {
   const session = load();
-  if (session) restore(session.state);
+  const from = route.query.from;
+  if (typeof from !== 'string' || !await openPreview(from)) {
+    if (session) restore(session.state);
+  }
   restored.value = true;
 });
+
+/**
+ * The preview page's Edit link lands here as `/?from=<id>`. It opens as a new
+ * session, leaving both the shared link and any work in progress alone.
+ */
+async function openPreview(id: string): Promise<boolean> {
+  let opened = false;
+  try {
+    const preview = await $fetch<PreviewConfig>(`/api/previews/${encodeURIComponent(id)}`);
+    startNew();
+    restore(previewToEditorState(preview));
+    save(editorState.value);
+    opened = true;
+  }
+  catch {
+    toast.add({ title: 'Could not open that preview', color: 'error' });
+  }
+  // Drop the id so a reload resumes the session instead of importing again.
+  await router.replace({ query: {} });
+  return opened;
+}
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 watch(editorState, (state) => {
