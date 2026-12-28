@@ -5,6 +5,7 @@ import { curatedFonts, getFontWeights, clampWeight } from '~/utils/fonts';
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+useFileDropGuard();
 
 const logomarks = ref<{ label: string; svg: string | null }[]>([
   { label: 'Option A', svg: null },
