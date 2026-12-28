@@ -39,6 +39,24 @@ server/
   utils/           SQLite database initialization
 ```
 
+## API
+
+Create a preview without opening the editor. Send SVG files as a form, repeating `logomark` for each option. File names become the labels.
+
+```bash
+curl https://lookit.revolve.trading/api/previews \
+  -F logomark=@badge.svg \
+  -F logomark=@monogram.svg \
+  -F brandName="Acme" \
+  -F fonts="Outfit,Syne" \
+  -F primaryColor="#18181b"
+# {"id":"V1StGXR8_Z5j","url":"https://lookit.revolve.trading/p/V1StGXR8_Z5j"}
+```
+
+The same endpoint takes JSON, with `logomarks` as a list of `{ "label", "svg" }`. Only a logomark, a `wordmark` SVG, or a `brandName` is required. Everything else falls back to the editor's defaults, and every field is listed under `PreviewConfig` in `app/types/index.ts`. In uploaded SVGs, `#000000` becomes the primary color and `#0000FF` the accent. Uploads are capped at 10 MB.
+
+Read back what clients picked with `GET /api/previews/:id/selections`. There are no API keys: anyone can create a preview, and anyone with its link can read it.
+
 ## Development
 
 Requires [Bun](https://bun.sh).
@@ -68,6 +86,8 @@ The dev server starts at `http://localhost:3000`. The SQLite database is created
 docker build -t lookit .
 docker run -p 3000:3000 -v lookit-data:/app/data lookit
 ```
+
+The app needs no environment variables. On Dokploy it builds with Railpack from `railpack.json`.
 
 Mount `/app/data` as a volume to persist the SQLite database across container restarts.
 

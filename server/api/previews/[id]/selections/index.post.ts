@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { useDb } from '~~/server/utils/db';
 import { selectionsEmitter } from '~~/server/utils/selections-emitter';
+import { isRecord, MAX_SELECTION_BYTES, readJsonObject } from '~~/server/utils/validation';
 
 export default defineEventHandler(async (event) => {
   const previewId = getRouterParam(event, 'id');
@@ -8,9 +9,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing preview id' });
   }
 
-  const body = await readBody(event);
-  if (!body?.name || !body?.lockup) {
+  const { name, lockup, message } = await readJsonObject(event, MAX_SELECTION_BYTES);
+  if (typeof name !== 'string' || !name.trim() || !isRecord(lockup)) {
     throw createError({ statusCode: 400, statusMessage: 'name and lockup are required' });
+  }
+  if (message != null && typeof message !== 'string') {
+    throw createError({ statusCode: 400, statusMessage: 'message must be text' });
   }
 
   const db = useDb();
@@ -23,15 +27,15 @@ export default defineEventHandler(async (event) => {
   const id = nanoid(12);
   db.run(
     'INSERT INTO selections (id, preview_id, name, lockup, message) VALUES (?, ?, ?, ?, ?)',
-    [id, previewId, body.name, JSON.stringify(body.lockup), body.message || null],
+    [id, previewId, name, JSON.stringify(lockup), message || null],
   );
 
   const selection = {
     id,
     preview_id: previewId,
-    name: body.name,
-    lockup: body.lockup,
-    message: body.message || null,
+    name,
+    lockup,
+    message: message || null,
     created_at: Math.floor(Date.now() / 1000),
   };
 

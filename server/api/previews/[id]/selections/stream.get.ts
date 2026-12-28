@@ -1,3 +1,4 @@
+import { useDb } from '~~/server/utils/db';
 import { selectionsEmitter } from '~~/server/utils/selections-emitter';
 
 export default defineEventHandler((event) => {
@@ -6,43 +7,48 @@ export default defineEventHandler((event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing preview id' });
   }
 
+  if (!useDb().query('SELECT id FROM previews WHERE id = ?').get(previewId)) {
+    throw createError({ statusCode: 404, statusMessage: 'Preview not found' });
+  }
+
   setResponseHeaders(event, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
   });
 
+  const eventName = `selection:${previewId}`;
+  let cleanup = () => {};
+
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
-
-      const onSelection = (selection: unknown) => {
+      const send = (chunk: string) => {
         try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(selection)}\n\n`));
+          controller.enqueue(encoder.encode(chunk));
         }
         catch {
-          // stream closed
+          cleanup();
         }
       };
 
-      selectionsEmitter.on(`selection:${previewId}`, onSelection);
+      const onSelection = (selection: unknown) => send(`data: ${JSON.stringify(selection)}\n\n`);
+      selectionsEmitter.on(eventName, onSelection);
 
-      // Keep-alive every 30s
-      const keepAlive = setInterval(() => {
-        try {
-          controller.enqueue(encoder.encode(': keepalive\n\n'));
-        }
-        catch {
-          clearInterval(keepAlive);
-        }
-      }, 30_000);
+      // Bun drops a connection after 10s without traffic, so stay well inside that.
+      const keepAlive = setInterval(() => send(': keepalive\n\n'), 5_000);
 
-      event.node.req.on('close', () => {
-        selectionsEmitter.off(`selection:${previewId}`, onSelection);
+      cleanup = () => {
+        selectionsEmitter.off(eventName, onSelection);
         clearInterval(keepAlive);
-        try { controller.close(); }
-        catch { /* already closed */ }
-      });
+      };
+
+      send(': connected\n\n');
+    },
+    // Runs when the client goes away. The node request's `close` event never
+    // fires under the bun preset, so it can't be relied on for this.
+    cancel() {
+      cleanup();
     },
   });
 

@@ -21,7 +21,8 @@ async function createLink() {
   }
   catch (err) {
     console.error('Share link error:', err);
-    toast.add({ title: 'Failed to create share link', color: 'error' });
+    const description = (err as { data?: { statusMessage?: string } }).data?.statusMessage;
+    toast.add({ title: 'Failed to create share link', description, color: 'error' });
   }
   finally {
     loading.value = false;

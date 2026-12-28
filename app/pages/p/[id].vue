@@ -46,15 +46,18 @@ const taglineLetterSpacing = ref(config.value.taglineLetterSpacing ?? 0);
 const bgColor = ref(config.value.backgroundColor);
 
 // Selections
-const { data: selections } = await useFetch<Selection[]>(`/api/previews/${id}/selections`);
+const { data: selections, refresh: refreshSelections } = await useFetch<Selection[]>(`/api/previews/${id}/selections`);
 
 // SSE for real-time selections
 let eventSource: EventSource | null = null;
 onMounted(() => {
   eventSource = new EventSource(`/api/previews/${id}/selections/stream`);
+  // Fires on every reconnect too, so picks saved while disconnected still show up.
+  eventSource.onopen = () => refreshSelections();
   eventSource.onmessage = (e) => {
     try {
       const selection = JSON.parse(e.data) as Selection;
+      if (selections.value?.some(s => s.id === selection.id)) return;
       if (selections.value) {
         selections.value = [selection, ...selections.value];
       }
